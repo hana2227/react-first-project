@@ -1,44 +1,40 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { supabase } from './supabaseClient'
 import Auth from './Auth'
+import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import Students from './pages/Students'
+import Courses from './pages/Courses'
 
 function App() {
   const [session, setSession] = useState(null)
-  const [tasks, setTasks] = useState([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setLoading(false)
+    })
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => setSession(session)
     )
     return () => listener.subscription.unsubscribe()
   }, [])
 
-  useEffect(() => {
-    if (!session) return
-    async function getTasks() {
-      const { data, error } = await supabase.from('tasks').select('*')
-      if (error) console.error(error)
-      else setTasks(data)
-    }
-    getTasks()
-  }, [session])
-
+  if (loading) return null
   if (!session) return <Auth />
 
-    return (
-    <div className="card">
-      <h1>My Tasks</h1>
-      <p className="user-email">Logged in: {session.user.email}</p>
-      <ul>
-        {tasks.map((item) => (
-          <li key={item.id}>{item.task}</li>
-        ))}
-      </ul>
-      <br />
-      <button onClick={() => supabase.auth.signOut()}>Logout</button>
-    </div>
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout email={session.user.email} />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/students" element={<Students />} />
+          <Route path="/courses" element={<Courses />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 
